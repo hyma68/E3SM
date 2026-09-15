@@ -61,18 +61,18 @@ IOPForcing::create_requests()
 void IOPForcing::
 set_computed_group_impl (const FieldGroup& group)
 {
-  EKAT_REQUIRE_MSG(group.m_info->size() >= 1,
+  EKAT_REQUIRE_MSG(group.size() >= 1,
                    "Error! IOPForcing requires at least qv as tracer input.\n");
 
-  const auto& name = group.m_info->m_group_name;
+  const auto& name = group.name();
 
   EKAT_REQUIRE_MSG(name=="tracers",
     "Error! IOPForcing was not expecting a field group called '" << name << "\n");
 
-  EKAT_REQUIRE_MSG(group.m_info->m_monolithic_allocation,
+  EKAT_REQUIRE_MSG(group.has_monolithic_field(),
       "Error! IOPForcing expects a monolithic allocation for tracers.\n");
 
-  m_num_tracers = group.m_info->size();
+  m_num_tracers = group.size();
 }
 // =========================================================================================
 size_t IOPForcing::requested_buffer_size_in_bytes() const
@@ -113,8 +113,7 @@ void IOPForcing::create_helper_field (const std::string& name,
                                       const std::string& grid_name,
                                       const int          ps)
 {
-  using namespace ekat::units;
-  FieldIdentifier id(name,layout,Units::nondimensional(),grid_name);
+  FieldIdentifier id(name,layout,ekat::units::none,grid_name);
 
   // Create the field. Init with NaN's, so we spot instances of uninited memory usage
   Field f(id);
@@ -279,7 +278,7 @@ void IOPForcing::run_impl (const double dt)
   const auto horiz_winds = get_field_out("horiz_winds").get_view<Pack***>();
   const auto T_mid = get_field_out("T_mid").get_view<Pack**>();
   const auto qv = get_field_out("qv").get_view<Pack**>();
-  const auto Q = get_group_out("tracers").m_monolithic_field->get_view<Pack***>();
+  const auto Q = get_group_out("tracers").monolithic_field().get_view<Pack***>();
 
   // Load data from IOP files, if necessary
   // TODO: this is using the TS from the beg of the step. Should it use end_of_step_ts() instead?
@@ -393,16 +392,16 @@ void IOPForcing::run_impl (const double dt)
     view_2d<Pack> horiz_winds_mean;
     if (iop_nudge_tq){
       horiz_contraction(m_helper_fields.at("qv_mean"), get_field_out("qv"),
-                        m_helper_fields.at("horiz_mean_weights"), true, &m_comm);
+                        m_helper_fields.at("horiz_mean_weights"), m_comm);
       qv_mean = m_helper_fields.at("qv_mean").get_view<Pack*>();
 
       horiz_contraction(m_helper_fields.at("t_mean"), get_field_out("T_mid"),
-                        m_helper_fields.at("horiz_mean_weights"), true, &m_comm);
+                        m_helper_fields.at("horiz_mean_weights"), m_comm);
       t_mean = m_helper_fields.at("t_mean").get_view<Pack*>();
     }
     if (iop_nudge_uv){
       horiz_contraction(m_helper_fields.at("horiz_winds_mean"), get_field_out("horiz_winds"),
-                        m_helper_fields.at("horiz_mean_weights"), true, &m_comm);
+                        m_helper_fields.at("horiz_mean_weights"), m_comm);
       horiz_winds_mean = m_helper_fields.at("horiz_winds_mean").get_view<Pack**>();
     }
 
